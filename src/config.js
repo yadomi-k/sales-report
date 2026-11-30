@@ -19,6 +19,13 @@ window.AppConfig = {
     onlyActiveSplitType: true,
     // 特定の分割タイプに絞る場合はその「API参照名」を入れる（通常は "" のままでよい）
     splitTypeDeveloperName: "",
+    // 売上当時の所有者の部・課・チーム（商談分割の項目）。入っていれば、この所属で集計する
+    // （サイドバーの「所属の基準」で「今の所属」に切り替えられる。空欄の分割は今の所属を使う）
+    atTheTime: {
+      department: "OwnerDivAtThatTime__c", // 売上当時の所有者部
+      section: "OwnerSectionAtThatTime__c", // 売上当時の所有者課
+      team: "OwnerTeamAtThatTime__c", // 売上当時の所有者チーム
+    },
   },
 
   // 商談（Opportunity）
@@ -162,6 +169,10 @@ window.AppConfig = {
     splitProfit: "SplitProfit__c", // 分割の利益額
     splitPct: "SplitPercentage__c", // 分割の％
     competition: "Competition__c", // コンペ区分
+    // 売上当時の所有者の部・課・チーム（商談分割の同じ名前の項目を写す）。オブジェクトに無ければ今の所属で集計する
+    ownerDept: "OwnerDivAtThatTime__c",
+    ownerSection: "OwnerSectionAtThatTime__c",
+    ownerTeam: "OwnerTeamAtThatTime__c",
   },
 
   defaults: {

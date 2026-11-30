@@ -42,6 +42,9 @@ window.AppSF = (function () {
     return null;
   }
 
+  function atOrg(dept, section, team) {
+    return dept || section || team ? { dept: dept || "", section: section || "", team: team || "" } : null;
+  }
   function num(v) {
     var n = Number(v);
     return isFinite(n) ? n : 0;
@@ -83,7 +86,9 @@ window.AppSF = (function () {
     [o.confidence, o.competition, o.tags, o.salesType].forEach(function (f) {
       if (f) oppFields.push(f);
     });
-    var select = ["Id", "SplitOwnerId", "SplitPercentage", s.amount, s.profit].concat(
+    var at = s.atTheTime || {};
+    var atFields = [at.department, at.section, at.team].filter(Boolean);
+    var select = ["Id", "SplitOwnerId", "SplitPercentage", s.amount, s.profit].concat(atFields).concat(
       oppFields.map(function (f) {
         return "Opportunity." + f;
       })
@@ -123,6 +128,8 @@ window.AppSF = (function () {
           competition: (o.competition && opp[o.competition]) || "",
           tags: o.tags && opp[o.tags] ? String(opp[o.tags]).split(";").filter(Boolean) : [],
           salesType: (o.salesType && opp[o.salesType]) || "",
+          // 売上当時の所有者の部・課・チーム（空欄なら今の所属で集計する）
+          org: atOrg(r[at.department], r[at.section], r[at.team]),
         });
       });
       return { splits: out, skipped: skipped };
@@ -189,11 +196,21 @@ window.AppSF = (function () {
     return AppSSO.query(q1).then(function (rows) {
       if (!rows.length) return { snapshotDate: null, splits: [] };
       var day = String(rows[0][s.date]).slice(0, 10);
-      var fields = ["Id", s.oppId, s.oppName, s.account, s.splitOwner, s.stage, s.possibility, s.salesDate, s.splitAmount, s.splitProfit, s.splitPct, s.competition];
-      var q2 =
-        "SELECT " + fields.join(", ") + " FROM " + s.object +
-        " WHERE " + s.date + " = " + day + " AND " + s.salesDate + " >= " + fromYM + "-01 AND " + s.salesDate + " <= " + lastDay(toYM);
-      return AppSSO.query(q2).then(function (list) {
+      var base = ["Id", s.oppId, s.oppName, s.account, s.splitOwner, s.stage, s.possibility, s.salesDate, s.splitAmount, s.splitProfit, s.splitPct, s.competition];
+      var orgFields = [s.ownerDept, s.ownerSection, s.ownerTeam].filter(Boolean);
+      var q2 = function (fields) {
+        return (
+          "SELECT " + fields.join(", ") + " FROM " + s.object +
+          " WHERE " + s.date + " = " + day + " AND " + s.salesDate + " >= " + fromYM + "-01 AND " + s.salesDate + " <= " + lastDay(toYM)
+        );
+      };
+      // 写しに売上当時の所属の項目がまだ無い場合は、無しで読み直す（その場合は今の所属で集計）
+      return AppSSO.query(q2(base.concat(orgFields)))
+        .catch(function (e) {
+          if (orgFields.length && (e.code === "INVALID_FIELD" || /INVALID_FIELD|No such column/i.test(e.message))) return AppSSO.query(q2(base));
+          throw e;
+        })
+        .then(function (list) {
         var splits = [];
         list.forEach(function (r) {
           var level = classify(r[s.stage], r[s.possibility]);
@@ -214,10 +231,11 @@ window.AppSF = (function () {
             competition: r[s.competition] || "",
             tags: [],
             salesType: "",
+            org: atOrg(r[s.ownerDept], r[s.ownerSection], r[s.ownerTeam]),
           });
         });
         return { snapshotDate: day, splits: splits };
-      });
+        });
     });
   }
 

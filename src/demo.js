@@ -75,6 +75,14 @@ window.AppDemo = (function () {
 
     var splits = [];
     var targets = [];
+    var orgOf = function (u) {
+      return { dept: u.dept, section: u.section, team: u.team };
+    };
+    var orgAt = function (u, ym) {
+      var i = users.indexOf(u);
+      if (i % 5 === 2 && ym < "2026-04") return orgOf(users[(i + 7) % users.length]);
+      return orgOf(u);
+    };
     var today = new Date();
     var curYM = today.getFullYear() * 12 + today.getMonth();
     var oppNo = 0;
@@ -136,6 +144,8 @@ window.AppDemo = (function () {
                 pct: p[1],
                 amount: Math.round(oppAmount * p[1]),
                 profit: Math.round(oppProfit * p[1]),
+                // 売上当時の所属：デモでは、5人に1人が2026年4月に異動した（それより前は別の部署にいた）ことにする
+                org: orgAt(p[0], ym),
               })
             );
           });

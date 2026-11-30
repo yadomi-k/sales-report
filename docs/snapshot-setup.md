@@ -68,6 +68,9 @@ VISORA     比較する日（例：1か月前）以前で、一番新しい写�
 | 分割の利益額 | `SplitProfit__c` | 通貨(16, 0) | |
 | 分割の％ | `SplitPercentage__c` | パーセント(3, 2) | |
 | コンペ区分 | `Competition__c` | テキスト(40) | |
+| 売上当時の所有者部 | `OwnerDivAtThatTime__c` | テキスト(255) | 商談分割の同じ名前の項目を写す（**追加**：比較を当時の部・課・チームで集計するため） |
+| 売上当時の所有者課 | `OwnerSectionAtThatTime__c` | テキスト(255) | 同上 |
+| 売上当時の所有者チーム | `OwnerTeamAtThatTime__c` | テキスト(255) | 同上 |
 | 商談の売上金額 | `SalesAmount__c` | 通貨(16, 0) | 今後の「1週間前との比較」で使う（**今のうちから保存しておく**） |
 | 商談の最終利益額 | `FinalProfit__c` | 通貨(16, 0) | 同上 |
 
@@ -144,6 +147,9 @@ VISORA     比較する日（例：1か月前）以前で、一番新しい写�
    | `{!varSnap.SplitProfit__c}` | 次の値と等しい | `{!分割ごと.SplitProfit__c}` |
    | `{!varSnap.SplitPercentage__c}` | 次の値と等しい | `{!分割ごと.SplitPercentage}` |
    | `{!varSnap.Competition__c}` | 次の値と等しい | `{!$Record.Competition_classification__c}` |
+   | `{!varSnap.OwnerDivAtThatTime__c}` | 次の値と等しい | `{!分割ごと.OwnerDivAtThatTime__c}` |
+   | `{!varSnap.OwnerSectionAtThatTime__c}` | 次の値と等しい | `{!分割ごと.OwnerSectionAtThatTime__c}` |
+   | `{!varSnap.OwnerTeamAtThatTime__c}` | 次の値と等しい | `{!分割ごと.OwnerTeamAtThatTime__c}` |
    | `{!varSnap.SalesAmount__c}` | 次の値と等しい | `{!$Record.OrderEstimate__c}`（売上金額） |
    | `{!varSnap.FinalProfit__c}` | 次の値と等しい | `{!$Record.（最終利益額の項目）}` ※API参照名を確認 |
    | `{!colSnaps}` | **追加** | `{!varSnap}` |
@@ -197,7 +203,17 @@ VISORAを使う人が写しを読めるようにします。
   - 写しが1か月分たまるまでは「○月○日以前の写しがまだありません」と表示されます（正常です）
   - オブジェクトや権限がない場合は「写しの仕組みがまだSalesforceにありません」と表示されます
 
-## 9. 注意点
+## 9. （追加）売上当時の所属を写しに入れる
+
+すでにオブジェクトとフローを作っている場合は、次の2つを追加してください。
+
+1. 手順 3 の表の **売上当時の所有者部・課・チーム**（`OwnerDivAtThatTime__c` / `OwnerSectionAtThatTime__c` / `OwnerTeamAtThatTime__c`、テキスト(255)）を VISORAスナップショット に追加し、権限セットで参照権限を付ける
+2. フロー「VISORA 写しを取る」の割り当て「写しを作る」に、手順 5-3 の3行（`{!分割ごと.OwnerDivAtThatTime__c}` など）を追加して、新しいバージョンとして有効化する
+
+- 追加した日より前の写しには所属が入っていないため、その分は **今の所属** で集計されます。
+- 項目を追加する前でも、VISORAはエラーにならず、今の所属で集計します。
+
+## 10. 注意点
 
 - **受注の判定**：検索用受注確度の数式は、カスタム表示ラベル `StageNamesAsOrders` に含まれるステージを「受注」にしています。VISORAの `src/config.js` の `opportunity.wonStages`（受注・制作進行・請求・完了）と、この表示ラベルの内容をそろえてください。
 - **目標**：比較のときの目標は、写しではなく今の【個人目標】を使います（1年前の時点の比較では、前年の【個人目標】）。

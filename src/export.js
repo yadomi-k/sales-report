@@ -244,7 +244,7 @@ window.AppExport = (function () {
     ds.getRow(1).font = { bold: true };
     ds.getRow(1).fill = fill(COLORS.month);
     result.details.forEach(function (s) {
-      var u = result.aff(s.ownerId, s.salesDate);
+      var u = result.aff(s.ownerId, s.salesDate, s.org);
       ds.addRow({
         date: s.salesDate,
         name: s.oppName,

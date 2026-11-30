@@ -119,22 +119,29 @@ window.AppAgg = (function () {
     );
   }
 
-  function makeAffiliation(users) {
+  // 所属を決める関数を作る
+  //   basis："then"（売上当時の所属。org があればそれを使う）| "now"（今の所属）
+  //   org：商談分割の売上当時の { dept, section, team }（空欄なら今の所属）
+  function makeAffiliation(users, basis) {
     var byId = {};
     users.forEach(function (u) {
       byId[u.id] = u.honbu !== undefined ? u : Object.assign({}, u, { honbu: honbuOf(u.dept) });
     });
-    return function (userId /*, date */) {
-      return byId[userId] || { id: userId, name: "（不明なユーザ）", honbu: "", dept: "", section: "", team: "", active: false };
+    return function (userId, date, org) {
+      var u = byId[userId] || { id: userId, name: "（不明なユーザ）", honbu: "", dept: "", section: "", team: "", active: false };
+      if (basis !== "now" && org && (org.dept || org.section || org.team)) {
+        return Object.assign({}, u, { dept: org.dept || "", section: org.section || "", team: org.team || "", honbu: honbuOf(org.dept), atThatTime: true });
+      }
+      return u;
     };
   }
 
   // 検索条件で絞り込む
   // f: { honbu, dept, section, team, owner, stages[], levels[], competitions[], tags[], salesTypes[] }
   function applyFilters(data, f) {
-    var aff = makeAffiliation(data.users);
-    var orgOk = function (userId, date) {
-      var u = aff(userId, date);
+    var aff = makeAffiliation(data.users, f.orgBasis);
+    var orgOk = function (userId, date, org) {
+      var u = aff(userId, date, org);
       // 対象の部署（設定 user.targetDepts）の人だけを集計する（全部門の合計・部ごとの表も同じ）
       if (!isTargetOrg(u)) return false;
       if (f.honbu && u.honbu !== f.honbu) return false;
@@ -148,7 +155,7 @@ window.AppAgg = (function () {
       return list && list.length > 0;
     };
     var splits = data.splits.filter(function (s) {
-      if (!orgOk(s.ownerId, s.salesDate)) return false;
+      if (!orgOk(s.ownerId, s.salesDate, s.org)) return false;
       // 受注確度の条件は、受注・高・中・低の商談にだけかける（失注などはステージの条件で絞る）
       if (has(f.levels) && LEVELS.indexOf(s.level) >= 0 && f.levels.indexOf(s.level) < 0) return false;
       if (has(f.stages) && f.stages.indexOf(s.stage) < 0) return false;
@@ -334,7 +341,8 @@ window.AppAgg = (function () {
     if (by === "section") return { key: u.dept + "|" + u.section, label: none(u.dept, "部") + " / " + none(u.section, "課") };
     if (by === "team")
       return { key: u.dept + "|" + u.section + "|" + u.team, label: none(u.dept, "部") + " / " + none(u.section, "課") + " / " + none(u.team, "チーム") };
-    return { key: u.id, label: u.name + (u.title ? " " + u.title : "") + (u.team || u.section || u.dept ? "（" + [u.dept, u.section, u.team].filter(Boolean).join(" / ") + "）" : "") };
+    // 担当者は、売上当時の所属が違えば別の表にする（チームを異動した人は、両方のチームに出る）
+    return { key: [u.id, u.dept, u.section, u.team].join("|"), label: u.name + (u.title ? " " + u.title : "") + (u.team || u.section || u.dept ? "（" + [u.dept, u.section, u.team].filter(Boolean).join(" / ") + "）" : "") };
   }
 
   // 全体の表 + 部・課・チーム・担当者ごとの表を作る
@@ -346,13 +354,13 @@ window.AppAgg = (function () {
     var groups = [];
     if (view.groupBy) {
       var map = {};
-      var bucket = function (userId, date) {
-        var u = fd.aff(userId, date);
+      var bucket = function (userId, date, org) {
+        var u = fd.aff(userId, date, org);
         var g = groupKey(u, view.groupBy);
         return map[g.key] || (map[g.key] = { key: g.key, label: g.label, rank: [orgRank(u.honbu), orgRank(u.dept), orgRank(u.section)], user: u, splits: [], targets: [] });
       };
       fd.splits.forEach(function (s) {
-        bucket(s.ownerId, s.salesDate).splits.push(s);
+        bucket(s.ownerId, s.salesDate, s.org).splits.push(s);
       });
       fd.targets.forEach(function (t) {
         bucket(t.ownerId, t.ym + "-01").targets.push(t);
@@ -387,12 +395,13 @@ window.AppAgg = (function () {
     var peopleTeams = null;
     if (filters.honbu || filters.dept || filters.section || filters.team) {
       var pmap = {};
-      var pget = function (userId, date) {
-        var u = fd.aff(userId, date);
-        return pmap[u.id] || (pmap[u.id] = { user: u, splits: [], targets: [] });
+      var pget = function (userId, date, org) {
+        var u = fd.aff(userId, date, org);
+        var k = [u.id, u.dept, u.section, u.team].join("|");
+        return pmap[k] || (pmap[k] = { user: u, splits: [], targets: [] });
       };
       fd.splits.forEach(function (sp) {
-        pget(sp.ownerId, sp.salesDate).splits.push(sp);
+        pget(sp.ownerId, sp.salesDate, sp.org).splits.push(sp);
       });
       fd.targets.forEach(function (t) {
         pget(t.ownerId, t.ym + "-01").targets.push(t);
@@ -418,7 +427,7 @@ window.AppAgg = (function () {
         var label = [u.dept, u.section, u.team || "（チーム未設定）"].filter(Boolean).join(" / ");
         var last = peopleTeams[peopleTeams.length - 1];
         if (!last || last.label !== label) peopleTeams.push((last = { label: label, team: u.team || "（チーム未設定）", sub: [u.dept, u.section].filter(Boolean).join(" / "), people: [], splits: [], targets: [] }));
-        last.people.push({ user: u, cells: computeTable(p.splits, p.targets, columns) });
+        last.people.push({ key: [u.id, u.dept, u.section, u.team].join("|"), user: u, cells: computeTable(p.splits, p.targets, columns) });
         last.splits = last.splits.concat(p.splits);
         last.targets = last.targets.concat(p.targets);
       });
@@ -487,6 +496,7 @@ window.AppAgg = (function () {
     tableRows: tableRows,
     options: options,
     isTargetOrg: isTargetOrg,
+    makeAffiliation: makeAffiliation,
     honbuOf: honbuOf,
     comparePeople: comparePeople,
     orgRank: orgRank,

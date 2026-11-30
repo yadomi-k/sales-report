@@ -29,6 +29,7 @@ function defaultFilters() {
     salesTypes: [],
     groupBy: "",
     sort: "name",
+    orgBasis: "then", // 所属の基準：then（売上当時の所属）| now（今の所属）
   };
 }
 
@@ -249,7 +250,9 @@ function SearchSidebar({ draft, setDraft, users, opts, onSearch, onClear, onClos
         (a.section || "").localeCompare(b.section || "", "ja") ||
         (a.team || "").localeCompare(b.team || "", "ja") ||
         AppAgg.comparePeople(a, b)
-    );
+    )
+    // 売上当時の所属で見ると、異動した人は複数の所属で出るので、担当者の選択肢は1人1つにする
+    .filter((u, i, arr) => arr.findIndex((x) => x.id === u.id) === i);
   const ownerName = (id) => (users.find((u) => u.id === id) || {}).name || "";
   const levelsSel = draft.levels.length === LEVELS.length ? [] : draft.levels;
   const y = new Date().getFullYear();
@@ -405,6 +408,13 @@ function SearchSidebar({ draft, setDraft, users, opts, onSearch, onClear, onClos
               </select>
             </label>
           )}
+          <label className="mini-field">
+            <span>所属の基準</span>
+            <select id="f-orgBasis" value={draft.orgBasis || "then"} onChange={(e) => set({ orgBasis: e.target.value, honbu: "", dept: "", section: "", team: "", owner: "" })}>
+              <option value="then">売上当時の所属</option>
+              <option value="now">今の所属</option>
+            </select>
+          </label>
           <div className="mini-field">
             <span>集計列</span>
             <label className="check">
@@ -810,7 +820,7 @@ function DetailTable({ result, isDemo }) {
           </thead>
           <tbody>
             {rows.map((s, i) => {
-              const u = result.aff(s.ownerId, s.salesDate);
+              const u = result.aff(s.ownerId, s.salesDate, s.org);
               return (
                 <tr key={i}>
                   <td>{s.salesDate}</td>
@@ -879,6 +889,7 @@ function conditionSummary(f, aff) {
   if (org) out.push(["部署", org]);
   if (f.owner) out.push(["担当者", aff(f.owner).name]);
   out.push(["受注確度", f.levels.join("、")]);
+  out.push(["所属の基準", f.orgBasis === "now" ? "今の所属" : "売上当時の所属（目標は今の所属）"]);
   if (f.stages.length) out.push(["案件ステージ", f.stages.join("、")]);
   if (f.compare) out.push(["比較", (COMPARE_OPTIONS.find((o) => o.key === f.compare) || {}).label || ""]);
   if (f.competitions.length) out.push(["コンペ区分", f.competitions.join("、")]);
@@ -989,10 +1000,21 @@ function SalesPage({ mode, active }) {
     data.splits.forEach((s) => seen.add(s.ownerId));
     data.targets.forEach((t) => seen.add(t.ownerId));
     // 選択肢は対象の部署の人だけにする（設定 user.targetDepts）。本部は部から決める（設定 user.headquarters）
-    return data.users
+    const now = data.users
       .filter((u) => AppAgg.isTargetOrg(u) && (seen.has(u.id) || (u.active && u.dept)))
       .map((u) => Object.assign({}, u, { honbu: AppAgg.honbuOf(u.dept) }));
-  }, [data]);
+    if (draft.orgBasis === "now") return now;
+    // 売上当時の所属で見るときは、当時の部・課・チームも選択肢に入れる
+    const aff = AppAgg.makeAffiliation(data.users, "then");
+    const map = {};
+    now.forEach((u) => (map[[u.id, u.dept, u.section, u.team].join("|")] = u));
+    data.splits.forEach((s) => {
+      if (!s.org) return;
+      const u = aff(s.ownerId, s.salesDate, s.org);
+      if (AppAgg.isTargetOrg(u)) map[[u.id, u.dept, u.section, u.team].join("|")] = u;
+    });
+    return Object.values(map);
+  }, [data, draft.orgBasis]);
 
   const changeView = (v) => {
     setView(v);
@@ -1041,6 +1063,7 @@ function SalesPage({ mode, active }) {
     if (applied.stages.length) chips.push("ステージ：" + applied.stages.length + "件");
     if (applied.competitions.length) chips.push(applied.competitions.join("・"));
     if (view === "compare") chips.push("比較：" + ((COMPARE_OPTIONS.find((o) => o.key === compareMode) || {}).short || ""));
+    if (applied.orgBasis === "now") chips.push("今の所属で集計");
     if (applied.groupBy) chips.push({ honbu: "本部ごと", dept: "部ごと", section: "課ごと", team: "チームごと", owner: "担当者ごと" }[applied.groupBy]);
   }
 
