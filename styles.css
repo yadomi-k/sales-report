@@ -1592,12 +1592,14 @@ span.cs-legend-item {
 .cs-name-main {
   font-size: 0.8125rem;
   font-weight: 700;
+  line-height: 1.35;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .cs-name-sub {
   font-size: 0.65625rem;
+  line-height: 1.35;
   color: var(--color-text-dim);
   white-space: nowrap;
   overflow: hidden;

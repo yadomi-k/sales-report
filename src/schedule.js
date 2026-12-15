@@ -343,7 +343,47 @@ window.AppSchedule = (function () {
   };
   function isExcluded(u) {
     var ex = (AppConfig.schedule.excludeDepts || []).map(nfkc);
-    return !!u && ex.indexOf(nfkc(u.dept)) >= 0;
+    var d = nfkc(u && u.dept);
+    return (
+      !!d &&
+      ex.some(function (x) {
+        return x && d.indexOf(x) >= 0;
+      })
+    );
+  }
+  function teamOf(u) {
+    var t = nfkc(u && u.team);
+    var none = (AppConfig.schedule.noTeamValues || []).map(nfkc);
+    return !t || none.indexOf(t) >= 0 ? "" : t;
+  }
+  var byTitle = function (a, b) {
+    return (
+      titleRank(a.title) - titleRank(b.title) ||
+      String(a.createdAt || "9999").localeCompare(String(b.createdAt || "9999")) ||
+      String(a.name || "").localeCompare(String(b.name || ""), "ja")
+    );
+  };
+  // 部 → 課 → （チームに属さない人を役職順）→ チームごとに役職順
+  //   チームの順は、チームの中でいちばん上の役職の人で比べる（同じならその人の作成日、チーム名）
+  function sortPeople(users) {
+    var rank = AppAgg.orgRank;
+    var lead = {};
+    users.forEach(function (u) {
+      var k = u.dept + "|" + u.section + "|" + teamOf(u);
+      if (!lead[k] || byTitle(u, lead[k]) < 0) lead[k] = u;
+    });
+    return users.slice().sort(function (a, b) {
+      var ta = teamOf(a), tb = teamOf(b);
+      var la = lead[a.dept + "|" + a.section + "|" + ta], lb = lead[b.dept + "|" + b.section + "|" + tb];
+      return (
+        rank(a.dept) - rank(b.dept) ||
+        String(a.dept || "").localeCompare(String(b.dept || ""), "ja") ||
+        String(a.section || "").localeCompare(String(b.section || ""), "ja") ||
+        (ta ? 1 : 0) - (tb ? 1 : 0) ||
+        (ta !== tb ? byTitle(la, lb) || ta.localeCompare(tb, "ja") : 0) ||
+        byTitle(a, b)
+      );
+    });
   }
   // 役職の並び順（空欄 = 一般。名前に含む役職があればその位置。どれにもあたらなければ最後）
   function titleRank(title) {
@@ -422,19 +462,18 @@ window.AppSchedule = (function () {
       row.lanes = Math.max(1, laneEnds.length);
       return row;
     });
-    // 部 → 課 → 役職（部長・課長・係長・主任・一般）→ チーム → 作成日 で並べ、部署ごとにまとめる
-    var rank = AppAgg.orgRank;
+    // 部 → 課 → チームに属さない人（役職順）→ チームごと（役職順）で並べ、部署ごとにまとめる
+    var order = sortPeople(
+      list.map(function (row) {
+        return row.user;
+      })
+    );
+    var pos = {};
+    order.forEach(function (u, i) {
+      pos[u.id] = i;
+    });
     list.sort(function (a, b) {
-      var ua = a.user, ub = b.user;
-      return (
-        rank(ua.dept) - rank(ub.dept) ||
-        String(ua.dept || "").localeCompare(String(ub.dept || ""), "ja") ||
-        String(ua.section || "").localeCompare(String(ub.section || ""), "ja") ||
-        titleRank(ua.title) - titleRank(ub.title) ||
-        String(ua.team || "").localeCompare(String(ub.team || ""), "ja") ||
-        String(ua.createdAt || "9999").localeCompare(String(ub.createdAt || "9999")) ||
-        String(ua.name || "").localeCompare(String(ub.name || ""), "ja")
-      );
+      return pos[a.user.id] - pos[b.user.id];
     });
     var groups = [];
     list.forEach(function (row) {
@@ -489,6 +528,8 @@ window.AppSchedule = (function () {
     load: load,
     build: build,
     isExcluded: isExcluded,
+    sortPeople: sortPeople,
+    teamOf: teamOf,
     titleRank: titleRank,
     rangeOf: rangeOf,
     shift: shift,

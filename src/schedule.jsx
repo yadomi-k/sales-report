@@ -103,17 +103,9 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
   const depts = uniq(users.map((u) => u.dept));
   const sections = uniq(users.filter((u) => !draft.dept || u.dept === draft.dept).map((u) => u.section));
   const teams = uniq(users.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => u.team));
-  const owners = users
-    .filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || u.team === draft.team))
-    .sort(
-      (a, b) =>
-        rank(a.dept) - rank(b.dept) ||
-        (a.dept || "").localeCompare(b.dept || "", "ja") ||
-        (a.section || "").localeCompare(b.section || "", "ja") ||
-        AppSchedule.titleRank(a.title) - AppSchedule.titleRank(b.title) ||
-        (a.team || "").localeCompare(b.team || "", "ja") ||
-        String(a.createdAt || "9999").localeCompare(String(b.createdAt || "9999"))
-    );
+  const owners = AppSchedule.sortPeople(
+    users.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || u.team === draft.team))
+  );
   const ownerName = (id) => (users.find((u) => u.id === id) || {}).name || "";
   const types = AppConfig.schedule.types;
   const colors = {};
@@ -170,7 +162,7 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
               ))}
             </select>
           </label>
-          <div className="sidebar-hint">製作部・経営管理部・クリエイティブ部は表示しません。</div>
+          <div className="sidebar-hint">製作部（第１〜第３製作部を含む）・経営管理部・クリエイティブ部は表示しません。</div>
         </div>
       </SidebarSection>
 
@@ -304,6 +296,8 @@ function SchedulePage({ mode, active }) {
   const isCurrent = today >= range.from && today <= range.to;
 
   const LANE = 30;
+  // 名前と役職・チームの2行が切れない高さ
+  const CS_ROW_MIN = 48;
   // 社員名の欄の幅（スマートフォンでは狭く）
   const NAME_W = window.matchMedia && window.matchMedia("(max-width: 600px)").matches ? 116 : 200;
   const width = NAME_W + (r ? r.days.length : 0) * dayW;
@@ -434,7 +428,7 @@ function SchedulePage({ mode, active }) {
                       <span className="muted small">{g.rows.length}人</span>
                     </div>
                     {g.rows.map((row) => (
-                      <div key={row.user.id} className="cs-row" style={{ height: row.lanes * LANE + 10 + "px" }}>
+                      <div key={row.user.id} className="cs-row" style={{ height: Math.max(row.lanes * LANE + 10, CS_ROW_MIN) + "px" }}>
                         <div className="cs-name">
                           <span className="cs-name-main">{row.user.name}</span>
                           <span className="cs-name-sub">{[row.user.title, row.user.team].filter(Boolean).join("・")}</span>
