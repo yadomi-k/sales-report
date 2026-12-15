@@ -105,9 +105,9 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
   const inHonbu = users.filter((u) => !draft.honbu || honbuOf(u.dept) === draft.honbu);
   const depts = uniq(inHonbu.map((u) => u.dept));
   const sections = uniq(inHonbu.filter((u) => !draft.dept || u.dept === draft.dept).map((u) => u.section));
-  const teams = uniq(inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => u.team));
+  const teams = uniq(inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => AppSchedule.teamOf(u)));
   const owners = AppSchedule.sortPeople(
-    inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || u.team === draft.team))
+    inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || AppSchedule.teamOf(u) === draft.team))
   );
   const ownerName = (id) => (users.find((u) => u.id === id) || {}).name || "";
   const types = AppConfig.schedule.types;
@@ -446,7 +446,7 @@ function SchedulePage({ mode, active }) {
                       <div key={row.user.id} className="cs-row" style={{ height: Math.max(row.lanes * LANE + 10, CS_ROW_MIN) + "px" }}>
                         <div className="cs-name">
                           <span className="cs-name-main">{row.user.name}</span>
-                          <span className="cs-name-sub">{[row.user.title, row.user.team].filter(Boolean).join("・")}</span>
+                          <span className="cs-name-sub">{[row.user.title, AppSchedule.teamOf(row.user)].filter(Boolean).join("・")}</span>
                         </div>
                         <div className="cs-track">
                           {row.items.map((it) => (

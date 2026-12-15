@@ -415,7 +415,7 @@ window.AppSchedule = (function () {
       if (f.honbu && AppAgg.honbuOf(u.dept) !== f.honbu) return false;
       if (f.dept && u.dept !== f.dept) return false;
       if (f.section && u.section !== f.section) return false;
-      if (f.team && u.team !== f.team) return false;
+      if (f.team && teamOf(u) !== f.team) return false;
       if (f.q && String(u.name || "").indexOf(f.q) < 0) return false;
       return true;
     };
@@ -463,7 +463,7 @@ window.AppSchedule = (function () {
       row.lanes = Math.max(1, laneEnds.length);
       return row;
     });
-    // 部 → 課 → チームに属さない人（役職順）→ チームごと（役職順）で並べ、部署ごとにまとめる
+    // 部 → 課 → チームに属さない人（役職順）→ チームごと（役職順）で並べ、「本部 / 部 / 課」ごとにまとめる
     var order = sortPeople(
       list.map(function (row) {
         return row.user;
@@ -478,7 +478,7 @@ window.AppSchedule = (function () {
     });
     var groups = [];
     list.forEach(function (row) {
-      var label = [row.user.dept, row.user.section].filter(Boolean).join(" / ") || "（部署未設定）";
+      var label = [AppAgg.honbuOf(row.user.dept), row.user.dept, row.user.section].filter(Boolean).join(" / ") || "（部署未設定）";
       var last = groups[groups.length - 1];
       if (!last || last.label !== label) groups.push((last = { label: label, rows: [] }));
       last.rows.push(row);
