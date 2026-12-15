@@ -186,8 +186,8 @@ window.AppConfig = {
       { value: "現場設営", color: "#e5b400" }, // 黄色
       { value: "現場撤去", color: "#8b5cf6" }, // 紫
       { value: "現場立会", color: "#2f7fd8" }, // 青
-      { value: "私用外出", color: "#22a06b" }, // 緑（紫と重ならないように）
-      { value: "休暇", color: "#8f98a3" }, // 灰色
+      { value: "私用外出", color: "#e04848" }, // 赤
+      { value: "休暇", color: "#e04848" }, // 赤
     ],
     titleField: "Subject", // 催事名に使う項目（件名）。関連先の名前にする場合は "What.Name"
     locationField: "Location", // 場所
