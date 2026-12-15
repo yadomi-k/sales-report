@@ -382,12 +382,38 @@ window.AppSchedule = (function () {
   };
   // 本部・部・課の名前の順：設定（user.headquarters / targetDepts）に書いた順 → 番号の順（第１ < 第２ < 第１０）
   //   空欄（本部・部・課なし）は最後
+  // 本部・部・課の名前が、見出しの並び順（schedule.groupOrder）で最初に出てくる位置
+  function nameRank(name) {
+    var order = AppConfig.schedule.groupOrder || [];
+    for (var i = 0; i < order.length; i++) {
+      if (String(order[i]).split("/").map(nfkc).indexOf(name) >= 0) return i;
+    }
+    return order.length;
+  }
   function orgCompare(x, y) {
     var a = nfkc(x), b = nfkc(y);
     if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1);
-    return AppAgg.orgRank(a) - AppAgg.orgRank(b) || a.localeCompare(b, "ja", { numeric: true });
+    return nameRank(a) - nameRank(b) || AppAgg.orgRank(a) - AppAgg.orgRank(b) || a.localeCompare(b, "ja", { numeric: true });
   }
-  // 本部 → 部 → 課 → （チームに属さない人を役職順）→ チームごとに役職順
+  // 見出し（本部 / 部 / 課）の並び順：設定 schedule.groupOrder の順。ないものは後ろ
+  function groupKey(u) {
+    return [honbuOfUser(u), u.dept, u.section]
+      .map(nfkc)
+      .filter(Boolean)
+      .join("/");
+  }
+  function groupRank(u) {
+    var order = (AppConfig.schedule.groupOrder || []).map(function (g) {
+      return String(g)
+        .split("/")
+        .map(nfkc)
+        .filter(Boolean)
+        .join("/");
+    });
+    var i = order.indexOf(groupKey(u));
+    return i < 0 ? order.length : i;
+  }
+  // 見出しの順 → 本部 → 部 → 課 → （チームに属さない人を役職順）→ チームごとに役職順
   //   チームの順は、チームの中でいちばん上の役職の人で比べる（同じならその人の作成日、チーム名）
   function sortPeople(users) {
     var lead = {};
@@ -399,6 +425,7 @@ window.AppSchedule = (function () {
       var ta = teamOf(a), tb = teamOf(b);
       var la = lead[a.dept + "|" + a.section + "|" + ta], lb = lead[b.dept + "|" + b.section + "|" + tb];
       return (
+        groupRank(a) - groupRank(b) ||
         orgCompare(honbuOfUser(a), honbuOfUser(b)) ||
         orgCompare(a.dept, b.dept) ||
         orgCompare(a.section, b.section) ||
