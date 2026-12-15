@@ -62,6 +62,8 @@ python3 -m http.server 8790
 - **Weekly Business Review**（Sales →「Weekly Business Review」）：期間中（初期値は直近1週間）の商談の「売上金額」「案件ステージ」の変更を、
   担当者（商談所有者）ごとに一覧。上部に情報・受注・失注ごとの増減（増えたら緑、減ったら赤）、押すとその区分の商談だけに絞り込み。
   金額／ステージの切り替え、担当者ごとの小計と合計、Excel出力。Salesforceの項目履歴が必要（[docs/history-setup.md](docs/history-setup.md)）
+- **Construction Schedule**（Sales →「Construction Schedule」）：Salesforceの行動（レコードタイプ・公開方法リストで絞り込み）の工事予定を、社員×日付のガントチャートで表示。
+  月／週、拡大・縮小、土日・祝日・今日の強調、種類ごとの色と凡例、部・課・チーム・社員名での絞り込み、予定を押すと詳細（[docs/schedule-setup.md](docs/schedule-setup.md)）
 - **所属の基準**：SalesReportは、商談分割の「売上当時の所有者 部・課・チーム」で集計する（サイドバー「表示」→「所属の基準」で今の所属にも切り替え可能。目標は今の所属）
 - **比較**（Salesタブの「比較」）：「1か月前（先月比）」「前年同期（確定値）」「1年前時点（昨対比）」を選ぶと、表の各確度に比較時点の金額と増減の行が入り、グラフに点線で重なる。
   1か月前・1年前はSalesforceで毎日取る写しが必要（[docs/snapshot-setup.md](docs/snapshot-setup.md)）。前年同期はすぐ使える
@@ -90,6 +92,7 @@ python3 -m http.server 8790
 | `src/creativedata.js` | Creativeタブのデータ（プロジェクト管理の読み取り・集計・デモデータ） |
 | `src/creative.jsx` | Creativeタブの画面（ダッシュボード・表・明細・Excel出力） |
 | `src/history.js` / `src/history.jsx` | Sales「Weekly Business Review」のデータ・画面 |
+| `src/schedule.js` / `src/schedule.jsx` | Sales「Construction Schedule」のデータ（祝日の計算を含む）・画面 |
 | `src/shell.jsx` | アプリ全体（上部バー・Sales／Creativeタブの切り替え） |
 | `assets/` | VISORAのロゴ・アイコン |
 | `styles.css` | 見た目 |

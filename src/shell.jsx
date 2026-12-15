@@ -9,6 +9,7 @@ const TABS = [
 const SALES_VIEWS = [
   { key: "report", label: "SalesReport", hash: "sales" },
   { key: "history", label: "Weekly Business Review", hash: "sales-history" },
+  { key: "schedule", label: "Construction Schedule", hash: "sales-schedule" },
 ];
 
 function readHash() {
@@ -16,11 +17,12 @@ function readHash() {
 }
 function readTab() {
   const h = readHash();
-  if (h === "sales-history") return "sales";
+  if (h === "sales-history" || h === "sales-schedule") return "sales";
   return TABS.some((t) => t.key === h) ? h : "sales";
 }
 function readSalesView() {
-  return readHash() === "sales-history" ? "history" : "report";
+  const h = readHash();
+  return h === "sales-history" ? "history" : h === "sales-schedule" ? "schedule" : "report";
 }
 
 function Shell({ mode, profile, onLogout }) {
@@ -48,7 +50,7 @@ function Shell({ mode, profile, onLogout }) {
   // 権限のない人が #creative を開いた場合は Sales に戻す
   const current = tab === "creative" && !creative.checking && !creative.ok ? "sales" : tab;
   const go = (k) => {
-    const hash = k === "sales" && salesView === "history" ? "sales-history" : k;
+    const hash = k === "sales" ? SALES_VIEWS.find((x) => x.key === salesView).hash : k;
     try {
       history.replaceState(null, "", "#" + hash);
     } catch (e) {}
@@ -96,6 +98,7 @@ function Shell({ mode, profile, onLogout }) {
       )}
       {(visited.report || (current === "sales" && salesView === "report")) && <SalesPage mode={mode} active={current === "sales" && salesView === "report"} />}
       {(visited.history || (current === "sales" && salesView === "history")) && <HistoryPage mode={mode} active={current === "sales" && salesView === "history"} />}
+      {(visited.schedule || (current === "sales" && salesView === "schedule")) && <SchedulePage mode={mode} active={current === "sales" && salesView === "schedule"} />}
       {creative.ok && (visited.creative || current === "creative") && <CreativePage mode={mode} active={current === "creative"} />}
     </div>
   );

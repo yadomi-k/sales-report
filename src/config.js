@@ -175,6 +175,24 @@ window.AppConfig = {
     ownerTeam: "OwnerTeamAtThatTime__c",
   },
 
+  // Construction Schedule（工事予定スケジュール）：Salesforceの「行動」（Event）を読む（読み取りのみ）
+  // 公開方法リストは「活動」の独自項目で、行動にも同じ名前で現れる。読み込む前に項目定義（describe）で確かめる
+  schedule: {
+    object: "Event",
+    recordTypeId: "0126F000001YbKoQAK", // 行動のレコードタイプ
+    typeField: "Publication_method_list__c", // 公開方法リスト（選択リスト）
+    // 対象にする選択肢と、画面での色（凡例）
+    types: [
+      { value: "現場設営", color: "#2f7fd8" },
+      { value: "現場撤去", color: "#e8892f" },
+      { value: "現場立会", color: "#22a06b" },
+      { value: "私用外出", color: "#9b6bff" },
+      { value: "休暇", color: "#8f98a3" },
+    ],
+    titleField: "Subject", // 催事名に使う項目（件名）。関連先の名前にする場合は "What.Name"
+    locationField: "Location", // 場所
+  },
+
   defaults: {
     fiscalYearStartMonth: 1, // 年度は1月始まり
   },
