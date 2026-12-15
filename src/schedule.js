@@ -397,7 +397,7 @@ window.AppSchedule = (function () {
 
   // ---------------------------------------------------------------
   // 画面用にまとめる
-  // f: { from, to, dept, section, team, owner（ユーザID）, types[]（空=すべて）, q（名前）, showEmpty }
+  // f: { from, to, honbu, dept, section, team, owner（ユーザID）, types[]（空=すべて）, q（名前）, showEmpty }
   // ---------------------------------------------------------------
   function build(data, f) {
     var days = [];
@@ -412,6 +412,7 @@ window.AppSchedule = (function () {
     var orgOk = function (u) {
       if (isExcluded(u)) return false;
       if (f.owner && u.id !== f.owner) return false;
+      if (f.honbu && AppAgg.honbuOf(u.dept) !== f.honbu) return false;
       if (f.dept && u.dept !== f.dept) return false;
       if (f.section && u.section !== f.section) return false;
       if (f.team && u.team !== f.team) return false;
@@ -439,7 +440,7 @@ window.AppSchedule = (function () {
       });
     });
     // 予定がない社員も表示する場合（部署を選んだときだけ。全社だと人数が多すぎるため）
-    if (f.showEmpty && (f.dept || f.section || f.team || f.owner)) {
+    if (f.showEmpty && (f.honbu || f.dept || f.section || f.team || f.owner)) {
       data.users.forEach(function (u) {
         if (u.active && orgOk(u) && !rows[u.id]) rows[u.id] = { user: u, events: [] };
       });

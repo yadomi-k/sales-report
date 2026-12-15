@@ -94,17 +94,20 @@ function CsDetail({ item, user, users, isDemo, onClose }) {
 }
 
 // 検索・絞り込み（SalesReportと同じサイドバー）
-const CS_DEFAULT = () => ({ dept: "", section: "", team: "", owner: "", types: [], showEmpty: false });
+const CS_DEFAULT = () => ({ honbu: "", dept: "", section: "", team: "", owner: "", types: [], showEmpty: false });
 
 function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, loading, dirty }) {
   const set = (patch) => setDraft(Object.assign({}, draft, patch));
   const rank = AppAgg.orgRank;
   const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, "ja"));
-  const depts = uniq(users.map((u) => u.dept));
-  const sections = uniq(users.filter((u) => !draft.dept || u.dept === draft.dept).map((u) => u.section));
-  const teams = uniq(users.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => u.team));
+  const honbuOf = AppAgg.honbuOf;
+  const honbus = uniq(users.map((u) => honbuOf(u.dept)));
+  const inHonbu = users.filter((u) => !draft.honbu || honbuOf(u.dept) === draft.honbu);
+  const depts = uniq(inHonbu.map((u) => u.dept));
+  const sections = uniq(inHonbu.filter((u) => !draft.dept || u.dept === draft.dept).map((u) => u.section));
+  const teams = uniq(inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => u.team));
   const owners = AppSchedule.sortPeople(
-    users.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || u.team === draft.team))
+    inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || u.team === draft.team))
   );
   const ownerName = (id) => (users.find((u) => u.id === id) || {}).name || "";
   const types = AppConfig.schedule.types;
@@ -121,8 +124,19 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
         </button>
       </div>
 
-      <SidebarSection id="cs-org" title="部署・社員" active={draft.owner ? ownerName(draft.owner) : [draft.dept, draft.section, draft.team].filter(Boolean).join(" / ")}>
+      <SidebarSection id="cs-org" title="部署・社員" active={draft.owner ? ownerName(draft.owner) : [draft.dept || draft.honbu, draft.section, draft.team].filter(Boolean).join(" / ")}>
         <div className="stack">
+          {honbus.length > 0 && (
+            <label className="mini-field">
+              <span>本部</span>
+              <select id="cs-honbu" value={draft.honbu} onChange={(e) => set({ honbu: e.target.value, dept: "", section: "", team: "", owner: "" })}>
+                <option value="">すべて</option>
+                {honbus.map((d) => (
+                  <option key={d}>{d}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="mini-field">
             <span>部</span>
             <select id="cs-dept" value={draft.dept} onChange={(e) => set({ dept: e.target.value, section: "", team: "", owner: "" })}>
@@ -162,7 +176,7 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
               ))}
             </select>
           </label>
-          <div className="sidebar-hint">製作部（第１〜第３製作部を含む）・経営管理部・クリエイティブ部は表示しません。</div>
+          <div className="sidebar-hint">製作部（第１〜第３製作部を含む）・経営管理部・クリエイティブ部・製品開発部は表示しません。</div>
         </div>
       </SidebarSection>
 
@@ -175,7 +189,7 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
           <input id="cs-empty" type="checkbox" checked={draft.showEmpty} onChange={(e) => set({ showEmpty: e.target.checked })} />
           予定のない社員も表示
         </label>
-        <div className="sidebar-hint">部・課・チーム・社員を選んだときに、予定のない社員の行も出します。</div>
+        <div className="sidebar-hint">本部・部・課・チーム・社員を選んだときに、予定のない社員の行も出します。</div>
       </SidebarSection>
 
       <div className="sidebar-foot">
@@ -246,6 +260,7 @@ function SchedulePage({ mode, active }) {
             dept: applied.dept,
             section: applied.section,
             team: applied.team,
+            honbu: applied.honbu,
             owner: applied.owner,
             showEmpty: applied.showEmpty,
           })
@@ -272,13 +287,13 @@ function SchedulePage({ mode, active }) {
   // 結果の上に出す、今の検索条件
   const chips = [];
   if (applied.owner) chips.push((people.find((u) => u.id === applied.owner) || {}).name || "社員を指定");
-  else if (applied.dept || applied.section || applied.team) chips.push([applied.dept, applied.section, applied.team].filter(Boolean).join(" / "));
+  else if (applied.honbu || applied.dept || applied.section || applied.team) chips.push([applied.dept || applied.honbu, applied.section, applied.team].filter(Boolean).join(" / "));
   if (applied.types.length) {
     const all = AppConfig.schedule.types.map((t) => t.value);
     const off = all.filter((t) => applied.types.indexOf(t) < 0);
     chips.push(applied.types.length <= 2 ? applied.types.join("・") : off.join("・") + "を除く");
   }
-  if (applied.showEmpty && (applied.dept || applied.section || applied.team || applied.owner)) chips.push("予定のない社員も表示");
+  if (applied.showEmpty && (applied.honbu || applied.dept || applied.section || applied.team || applied.owner)) chips.push("予定のない社員も表示");
 
   const setZoomTo = (z) => {
     const v = Math.max(0, Math.min(CS_ZOOMS.length - 1, z));
