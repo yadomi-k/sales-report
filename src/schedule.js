@@ -202,7 +202,7 @@ window.AppSchedule = (function () {
           }, rec);
         };
         return {
-          users: r[0],
+          users: cleanUsers(r[0]),
           events: r[1].map(function (x) {
             var start = new Date(x.StartDateTime);
             var end = new Date(x.EndDateTime || x.StartDateTime);
@@ -279,7 +279,7 @@ window.AppSchedule = (function () {
     return AppDemo.loadUsers().then(function (users) {
       var key = fromDay.slice(0, 7);
       if (!demoCache[key]) demoCache[key] = demoBuild(users, fromDay, toDay);
-      return { users: users, events: demoCache[key] };
+      return { users: cleanUsers(users), events: demoCache[key] };
     });
   }
   function demoBuild(users, fromDay, toDay) {
@@ -350,6 +350,18 @@ window.AppSchedule = (function () {
         return x && d.indexOf(x) >= 0;
       })
     );
+  }
+  // 所属・役職が「無所属」などの値は空欄にする（画面のどこにも「無所属」と出さない）
+  function cleanUsers(users) {
+    var none = (AppConfig.schedule.noTeamValues || []).map(nfkc);
+    var fix = function (v) {
+      return none.indexOf(nfkc(v)) >= 0 ? "" : v;
+    };
+    return (users || []).map(function (u) {
+      if (!u) return u;
+      var c = Object.assign({}, u, { dept: fix(u.dept), section: fix(u.section), team: fix(u.team), title: fix(u.title) });
+      return c;
+    });
   }
   function teamOf(u) {
     var t = nfkc(u && u.team);
@@ -531,6 +543,7 @@ window.AppSchedule = (function () {
     isExcluded: isExcluded,
     sortPeople: sortPeople,
     teamOf: teamOf,
+    cleanUsers: cleanUsers,
     titleRank: titleRank,
     rangeOf: rangeOf,
     shift: shift,
