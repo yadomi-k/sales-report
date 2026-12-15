@@ -344,12 +344,24 @@ window.AppSchedule = (function () {
   function isExcluded(u) {
     var ex = (AppConfig.schedule.excludeDepts || []).map(nfkc);
     var d = nfkc(u && u.dept);
-    return (
-      !!d &&
+    if (
+      d &&
       ex.some(function (x) {
         return x && d.indexOf(x) >= 0;
       })
-    );
+    )
+      return true;
+    if (!u) return false;
+    // 本部・部・課の指定（schedule.excludeOrgs）
+    var path = [honbuOfUser(u), u.dept, u.section].map(nfkc);
+    var key = path.filter(Boolean).join("/");
+    return (AppConfig.schedule.excludeOrgs || []).some(function (x) {
+      var parts = String(x).split("/").map(nfkc).filter(Boolean);
+      if (!parts.length) return false;
+      if (parts.length === 1) return path.indexOf(parts[0]) >= 0;
+      var p = parts.join("/");
+      return key === p || key.indexOf(p + "/") === 0;
+    });
   }
   // 所属・役職が「無所属」などの値は空欄にする（画面のどこにも「無所属」と出さない）
   function cleanUsers(users) {

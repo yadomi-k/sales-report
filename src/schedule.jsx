@@ -170,7 +170,7 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
               ))}
             </select>
           </label>
-          <div className="sidebar-hint">製作部（第１〜第３製作部を含む）・経営管理部・クリエイティブ部・製品開発部は表示しません。</div>
+          <div className="sidebar-hint">製作部（第１〜第３製作部を含む）・経営管理部・クリエイティブ部・製品開発部、経営管理本部・統括本部、大阪事業部の製作課は表示しません。</div>
         </div>
       </SidebarSection>
 
