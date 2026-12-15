@@ -188,8 +188,14 @@ window.AppSchedule = (function () {
         " AND " + c.typeField + " IN (" + values.join(", ") + ")" +
         " AND StartDateTime <= " + toDay + "T23:59:59+09:00" +
         " AND EndDateTime >= " + fromDay + "T00:00:00+09:00" +
+        // 招待した予定は参加者ごとに子の行動ができることがあるので、親の予定だけを読み、参加者は EventRelation から求める
+        (meta.hasIsChild ? " AND IsChild = false" : "") +
         " ORDER BY StartDateTime";
       return Promise.all([AppSF.loadUsers(), AppSSO.query(soql)]).then(function (r) {
+        return loadAttendees(r[1]).then(function (att) {
+          return [r[0], r[1], att];
+        });
+      }).then(function (r) {
         var get = function (rec, path) {
           return path.split(".").reduce(function (o, k) {
             return o == null ? o : o[k];
@@ -220,11 +226,49 @@ window.AppSchedule = (function () {
               related: (x.What && x.What.Name) || "",
               relatedId: x.WhatId || "",
               relatedType: (x.What && x.What.Type) || "",
+              attendees: r[2][x.Id] || [],
             };
           }),
         };
       });
     });
+  }
+
+  // 予定の参加者（招待されたユーザ）を EventRelation から読む。辞退した人は除く
+  // 返す形：{ 行動ID: [ユーザID, ...] }
+  function loadAttendees(events) {
+    var ids = events.map(function (e) {
+      return e.Id;
+    });
+    var out = {};
+    if (!ids.length) return Promise.resolve(out);
+    var chunks = [];
+    for (var i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150)); // URLが長くなりすぎないよう分けて読む
+    return Promise.all(
+      chunks.map(function (list) {
+        var soql = "SELECT EventId, RelationId, Status FROM EventRelation WHERE EventId IN (" + list.map(AppSSO.soqlString).join(", ") + ")";
+        return AppSSO.query(soql);
+      })
+    )
+      .then(function (res) {
+        var owners = {};
+        events.forEach(function (e) {
+          owners[e.Id] = e.OwnerId;
+        });
+        res.forEach(function (rows) {
+          rows.forEach(function (x) {
+            var rid = String(x.RelationId || "");
+            // ユーザ（IDが005で始まる）だけ。登録者本人と、辞退した人は除く
+            if (rid.slice(0, 3) !== "005" || rid === owners[x.EventId] || x.Status === "Declined") return;
+            var l = out[x.EventId] || (out[x.EventId] = []);
+            if (l.indexOf(rid) < 0) l.push(rid);
+          });
+        });
+        return out;
+      })
+      .catch(function () {
+        return out; // 参加者を読めなくても、登録者の行には表示する
+      });
   }
 
   // ---------------------------------------------------------------
@@ -261,7 +305,7 @@ window.AppSchedule = (function () {
     var span = daysBetween(fromDay, toDay) + 1;
     var out = [];
     var n = 0;
-    users.slice(0, 34).forEach(function (u) {
+    users.slice(0, 34).forEach(function (u, ui) {
       var count = 1 + Math.floor(rnd() * 5);
       for (var k = 0; k < count; k++) {
         n++;
@@ -285,6 +329,8 @@ window.AppSchedule = (function () {
           endDay: e,
           subject: type === "休暇" ? "休暇" : type === "私用外出" ? "私用外出" : ev + " " + type.replace("現場", ""),
           related: type === "休暇" || type === "私用外出" ? "" : "【" + ev + "】" + PLACES[Math.floor(rnd() * PLACES.length)] + " 出展ブース 設計・施工一式",
+          // デモ：現場の予定の一部は、ほかの社員も参加者として招待されている
+          attendees: /現場/.test(type) && rnd() < 0.3 ? [users[(ui + 3) % 34].id, users[(ui + 9) % 34].id] : [],
         });
       }
     });
@@ -321,9 +367,16 @@ window.AppSchedule = (function () {
         unknown++;
         u = { id: e.ownerId, name: "（ユーザ以外の所有者）", dept: "", section: "", team: "", title: "" };
       }
-      if (!orgOk(u)) return;
-      var row = rows[u.id] || (rows[u.id] = { user: u, events: [] });
-      row.events.push(e);
+      // 登録者と、参加者（招待されたユーザ）それぞれの行に、同じ予定を出す
+      [u].concat(
+        (e.attendees || []).map(function (id) {
+          return byId[id];
+        }).filter(Boolean)
+      ).forEach(function (person) {
+        if (!orgOk(person)) return;
+        var row = rows[person.id] || (rows[person.id] = { user: person, events: [] });
+        if (row.events.indexOf(e) < 0) row.events.push(e);
+      });
     });
     // 予定がない社員も表示する場合（部署を選んだときだけ。全社だと人数が多すぎるため）
     if (f.showEmpty && (f.dept || f.section || f.team)) {
@@ -368,9 +421,13 @@ window.AppSchedule = (function () {
       if (!last || last.label !== label) groups.push((last = { label: label, rows: [] }));
       last.rows.push(row);
     });
+    // 件数は、参加者の行にも出た予定を1件と数える
     var counts = {};
+    var seen = {};
     list.forEach(function (row) {
       row.events.forEach(function (e) {
+        if (seen[e.id]) return;
+        seen[e.id] = 1;
         counts[e.type] = (counts[e.type] || 0) + 1;
       });
     });
@@ -380,9 +437,7 @@ window.AppSchedule = (function () {
       }),
       groups: groups,
       people: list.length,
-      eventCount: list.reduce(function (a, r) {
-        return a + r.events.length;
-      }, 0),
+      eventCount: Object.keys(seen).length,
       counts: counts,
       unknownOwners: unknown,
     };
