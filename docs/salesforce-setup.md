@@ -42,7 +42,7 @@
 | `target.salesAmount` / `profitAmount` | `SalesGoal__c` / `TargetProfit__c` | 売り上げ目標・目標利益額 |
 | `user.department` / `section` / `team` | `Department__c` / `Division__c` / `Team__c` | 部・課・チーム |
 | `user.title` / `titleOrder` | `Title`（役職）／ 本部長・副本部長・部長・副部長・次長・室長・課長・課長代理・係長・主任・チーフ・リーダー | 名前の下に役職を表示し、役職の順（同じ役職はアカウントの作成日が古い順）に並べる（**役職名と順番は要確認**） |
-| `user.headquartersField` / `headquartersLabel` | 空欄 ／ 本部 | ユーザの本部の項目。空欄なら、表示ラベルが「本部」のユーザ項目をメタデータ（describe）で探して使う |
+| `user.headquartersField` / `headquartersLabel` | `Headquarters__c` ／ 本部 | ユーザの本部の項目（メタデータで実在を確認して使う）。空欄にすると、表示ラベルが「本部」のユーザ項目を探して使う |
 | `user.headquarters` | 第１営業本部・第２営業本部・クリエイティブ本部・大阪事業本部 | 本部の項目が見つからないとき・売上当時の所属で集計するときに、部から本部を決める対応表（**部の所属は要確認**） |
 | `user.targetDepts` | 第１営業部・第２営業部・イベント推進室・第３営業部・営業推進部・営業開発室・クリエイティブ部（プランニング課）・大阪事業部（営業課） | 集計の対象にする部（並び順もこの順）。課を書いた部はその課の人だけ |
 | `opportunity.otherStages` | 失注・辞退・消滅・企画開発費・企画開発費請求 | 表・グラフには入れず、明細にだけ出すステージ |

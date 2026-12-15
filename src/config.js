@@ -100,7 +100,7 @@ window.AppConfig = {
     // 本部の項目（ユーザ）。空欄なら、ユーザの項目のうち表示ラベルが headquartersLabel のものを自動で探す
     //   見つかったときは、その値を本部として使う（値が空欄の人は本部なし）
     //   見つからないとき（項目がない・参照できない）は、下の headquarters の対応表で部から決める
-    headquartersField: "",
+    headquartersField: "Headquarters__c",
     headquartersLabel: "本部",
     // 本部の対応表（本部の項目が見つからないとき・売上当時の所属で集計するときに、部から本部を決める）※部の所属は要確認
     headquarters: [
