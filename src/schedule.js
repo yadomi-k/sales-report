@@ -489,10 +489,11 @@ window.AppSchedule = (function () {
         if (row.events.indexOf(e) < 0) row.events.push(e);
       });
     });
-    // 予定がない社員も表示する場合（部署を選んだときだけ。全社だと人数が多すぎるため）
-    if (f.showEmpty && (f.honbu || f.dept || f.section || f.team || f.owner)) {
+    // 予定がない社員も表示する（日程調整で空いている人を見られるように。初期表示でオン）
+    //   有効なユーザのうち、本部か部が入っている人（システム用のユーザなどは出さない）
+    if (f.showEmpty) {
       data.users.forEach(function (u) {
-        if (u.active && orgOk(u) && !rows[u.id]) rows[u.id] = { user: u, events: [] };
+        if (u.active && (honbuOfUser(u) || u.dept) && orgOk(u) && !rows[u.id]) rows[u.id] = { user: u, events: [] };
       });
     }
     // 重なる予定は段を分ける（同じ人の予定が重なっても、それぞれ見えるように）

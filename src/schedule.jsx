@@ -94,7 +94,7 @@ function CsDetail({ item, user, users, isDemo, onClose }) {
 }
 
 // 検索・絞り込み（SalesReportと同じサイドバー）
-const CS_DEFAULT = () => ({ honbu: "", dept: "", section: "", team: "", owner: "", types: [], showEmpty: false });
+const CS_DEFAULT = () => ({ honbu: "", dept: "", section: "", team: "", owner: "", types: [], showEmpty: true });
 
 function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, loading, dirty }) {
   const set = (patch) => setDraft(Object.assign({}, draft, patch));
@@ -188,7 +188,7 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
           <input id="cs-empty" type="checkbox" checked={draft.showEmpty} onChange={(e) => set({ showEmpty: e.target.checked })} />
           予定のない社員も表示
         </label>
-        <div className="sidebar-hint">本部・部・課・チーム・社員を選んだときに、予定のない社員の行も出します。</div>
+        <div className="sidebar-hint">外すと、期間内に予定がある社員だけを表示します。</div>
       </SidebarSection>
 
       <div className="sidebar-foot">
@@ -292,7 +292,7 @@ function SchedulePage({ mode, active }) {
     const off = all.filter((t) => applied.types.indexOf(t) < 0);
     chips.push(applied.types.length <= 2 ? applied.types.join("・") : off.join("・") + "を除く");
   }
-  if (applied.showEmpty && (applied.honbu || applied.dept || applied.section || applied.team || applied.owner)) chips.push("予定のない社員も表示");
+  if (!applied.showEmpty) chips.push("予定のある社員だけ");
 
   const setZoomTo = (z) => {
     const v = Math.max(0, Math.min(CS_ZOOMS.length - 1, z));
