@@ -100,9 +100,9 @@ function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, l
   const set = (patch) => setDraft(Object.assign({}, draft, patch));
   const rank = AppAgg.orgRank;
   const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, "ja"));
-  const honbuOf = AppAgg.honbuOf;
-  const honbus = uniq(users.map((u) => honbuOf(u.dept)));
-  const inHonbu = users.filter((u) => !draft.honbu || honbuOf(u.dept) === draft.honbu);
+  const honbuOf = AppSchedule.honbuOf;
+  const honbus = uniq(users.map((u) => honbuOf(u)));
+  const inHonbu = users.filter((u) => !draft.honbu || honbuOf(u) === draft.honbu);
   const depts = uniq(inHonbu.map((u) => u.dept));
   const sections = uniq(inHonbu.filter((u) => !draft.dept || u.dept === draft.dept).map((u) => u.section));
   const teams = uniq(inHonbu.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => AppSchedule.teamOf(u)));

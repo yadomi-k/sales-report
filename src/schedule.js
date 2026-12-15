@@ -359,9 +359,14 @@ window.AppSchedule = (function () {
     };
     return (users || []).map(function (u) {
       if (!u) return u;
-      var c = Object.assign({}, u, { dept: fix(u.dept), section: fix(u.section), team: fix(u.team), title: fix(u.title) });
+      var c = Object.assign({}, u, { honbu: fix(honbuOfUser(u)), dept: fix(u.dept), section: fix(u.section), team: fix(u.team), title: fix(u.title) });
       return c;
     });
+  }
+  // 本部：ユーザの本部の項目（読み込み時に honbu に入る）。ない場合（デモなど）は部から決める
+  function honbuOfUser(u) {
+    if (!u) return "";
+    return u.honbu !== undefined ? u.honbu || "" : AppAgg.honbuOf(u.dept);
   }
   function teamOf(u) {
     var t = nfkc(u && u.team);
@@ -388,6 +393,8 @@ window.AppSchedule = (function () {
       var ta = teamOf(a), tb = teamOf(b);
       var la = lead[a.dept + "|" + a.section + "|" + ta], lb = lead[b.dept + "|" + b.section + "|" + tb];
       return (
+        rank(honbuOfUser(a)) - rank(honbuOfUser(b)) ||
+        String(honbuOfUser(a)).localeCompare(String(honbuOfUser(b)), "ja") ||
         rank(a.dept) - rank(b.dept) ||
         String(a.dept || "").localeCompare(String(b.dept || ""), "ja") ||
         String(a.section || "").localeCompare(String(b.section || ""), "ja") ||
@@ -424,7 +431,7 @@ window.AppSchedule = (function () {
     var orgOk = function (u) {
       if (isExcluded(u)) return false;
       if (f.owner && u.id !== f.owner) return false;
-      if (f.honbu && AppAgg.honbuOf(u.dept) !== f.honbu) return false;
+      if (f.honbu && honbuOfUser(u) !== f.honbu) return false;
       if (f.dept && u.dept !== f.dept) return false;
       if (f.section && u.section !== f.section) return false;
       if (f.team && teamOf(u) !== f.team) return false;
@@ -490,7 +497,7 @@ window.AppSchedule = (function () {
     });
     var groups = [];
     list.forEach(function (row) {
-      var label = [AppAgg.honbuOf(row.user.dept), row.user.dept, row.user.section].filter(Boolean).join(" / ") || "（部署未設定）";
+      var label = [honbuOfUser(row.user), row.user.dept, row.user.section].filter(Boolean).join(" / ") || "（部署未設定）";
       var last = groups[groups.length - 1];
       if (!last || last.label !== label) groups.push((last = { label: label, rows: [] }));
       last.rows.push(row);
@@ -543,6 +550,7 @@ window.AppSchedule = (function () {
     isExcluded: isExcluded,
     sortPeople: sortPeople,
     teamOf: teamOf,
+    honbuOf: honbuOfUser,
     cleanUsers: cleanUsers,
     titleRank: titleRank,
     rangeOf: rangeOf,

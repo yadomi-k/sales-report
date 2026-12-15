@@ -221,7 +221,7 @@ window.AppHistory = (function () {
     var aff = (function () {
       var byId = {};
       data.users.forEach(function (u) {
-        byId[u.id] = Object.assign({}, u, { honbu: AppAgg.honbuOf(u.dept) });
+        byId[u.id] = u.honbu !== undefined ? u : Object.assign({}, u, { honbu: AppAgg.honbuOf(u.dept) });
       });
       return function (id) {
         return byId[id] || { id: id, name: "（不明なユーザ）", honbu: "", dept: "", section: "", team: "", title: "" };

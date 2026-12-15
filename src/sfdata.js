@@ -50,26 +50,65 @@ window.AppSF = (function () {
     return isFinite(n) ? n : 0;
   }
 
+  // ユーザの本部の項目を、ユーザのメタデータ（describe）で確かめて決める（推測で項目名を書かない）
+  //   設定 headquartersField があればそれが実在するか確認。なければ表示ラベルが「本部」の項目を探す（1つだけのとき）
+  var hqFieldPromise = null;
+  function headquartersField() {
+    if (hqFieldPromise) return hqFieldPromise;
+    var u = cfg().user;
+    var n = function (v) {
+      return String(v || "").normalize("NFKC").trim();
+    };
+    hqFieldPromise = AppSSO.describe("User")
+      .then(function (d) {
+        var fields = (d && d.fields) || [];
+        if (u.headquartersField) {
+          var hit = fields.filter(function (f) {
+            return f.name.toLowerCase() === String(u.headquartersField).toLowerCase();
+          })[0];
+          if (!hit) console.warn("[VISORA] ユーザに本部の項目 " + u.headquartersField + " が見つからない（または参照できない）ため、部から本部を決めます");
+          return hit ? hit.name : "";
+        }
+        var label = n(u.headquartersLabel || "本部");
+        var cands = fields.filter(function (f) {
+          return n(f.label) === label && /^(string|picklist|textarea)$/.test(f.type);
+        });
+        if (cands.length !== 1)
+          console.warn("[VISORA] 表示ラベル「" + label + "」のユーザ項目が " + cands.length + " 件のため、部から本部を決めます");
+        return cands.length === 1 ? cands[0].name : "";
+      })
+      .catch(function () {
+        hqFieldPromise = null;
+        return "";
+      });
+    return hqFieldPromise;
+  }
+
   function loadUsers() {
     var u = cfg().user;
-    var fields = ["Id", "Name", "IsActive", "CreatedDate"];
-    [u.department, u.section, u.team, u.title].forEach(function (f) {
-      if (f && fields.indexOf(f) < 0) fields.push(f);
-    });
-    // 退職者・無効ユーザの過去実績も集計できるよう、無効ユーザも含めて取得する
-    var soql = "SELECT " + fields.join(", ") + " FROM User WHERE UserType = 'Standard'";
-    return AppSSO.query(soql).then(function (rows) {
-      return rows.map(function (r) {
-        return {
-          id: r.Id,
-          name: r.Name,
-          dept: (u.department && r[u.department]) || "",
-          section: (u.section && r[u.section]) || "",
-          team: (u.team && r[u.team]) || "",
-          title: (u.title && r[u.title]) || "",
-          createdAt: String(r.CreatedDate || ""),
-          active: !!r.IsActive,
-        };
+    return headquartersField().then(function (hq) {
+      var fields = ["Id", "Name", "IsActive", "CreatedDate"];
+      [u.department, u.section, u.team, u.title, hq].forEach(function (f) {
+        if (f && fields.indexOf(f) < 0) fields.push(f);
+      });
+      // 退職者・無効ユーザの過去実績も集計できるよう、無効ユーザも含めて取得する
+      var soql = "SELECT " + fields.join(", ") + " FROM User WHERE UserType = 'Standard'";
+      return AppSSO.query(soql).then(function (rows) {
+        return rows.map(function (r) {
+          var dept = (u.department && r[u.department]) || "";
+          return {
+            id: r.Id,
+            name: r.Name,
+            // 本部：ユーザの本部の項目の値（項目が見つからないときは、部から対応表で決める）
+            honbu: hq ? r[hq] || "" : AppAgg.honbuOf(dept),
+            dept: dept,
+            section: (u.section && r[u.section]) || "",
+            team: (u.team && r[u.team]) || "",
+            title: (u.title && r[u.title]) || "",
+            createdAt: String(r.CreatedDate || ""),
+            active: !!r.IsActive,
+          };
+        });
       });
     });
   }

@@ -999,10 +999,10 @@ function SalesPage({ mode, active }) {
     const seen = new Set();
     data.splits.forEach((s) => seen.add(s.ownerId));
     data.targets.forEach((t) => seen.add(t.ownerId));
-    // 選択肢は対象の部署の人だけにする（設定 user.targetDepts）。本部は部から決める（設定 user.headquarters）
+    // 選択肢は対象の部署の人だけにする（設定 user.targetDepts）。本部はユーザの本部の項目（ない場合は部から、設定 user.headquarters）
     const now = data.users
       .filter((u) => AppAgg.isTargetOrg(u) && (seen.has(u.id) || (u.active && u.dept)))
-      .map((u) => Object.assign({}, u, { honbu: AppAgg.honbuOf(u.dept) }));
+      .map((u) => (u.honbu !== undefined ? u : Object.assign({}, u, { honbu: AppAgg.honbuOf(u.dept) })));
     if (draft.orgBasis === "now") return now;
     // 売上当時の所属で見るときは、当時の部・課・チームも選択肢に入れる
     const aff = AppAgg.makeAffiliation(data.users, "then");
