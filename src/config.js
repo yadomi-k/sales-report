@@ -183,11 +183,11 @@ window.AppConfig = {
     typeField: "Publication_method_list__c", // 公開方法リスト（選択リスト）
     // 対象にする選択肢と、画面での色（凡例）
     types: [
-      { value: "現場設営", color: "#2f7fd8" },
-      { value: "現場撤去", color: "#e8892f" },
-      { value: "現場立会", color: "#22a06b" },
-      { value: "私用外出", color: "#9b6bff" },
-      { value: "休暇", color: "#8f98a3" },
+      { value: "現場設営", color: "#e5b400" }, // 黄色
+      { value: "現場撤去", color: "#8b5cf6" }, // 紫
+      { value: "現場立会", color: "#2f7fd8" }, // 青
+      { value: "私用外出", color: "#22a06b" }, // 緑（紫と重ならないように）
+      { value: "休暇", color: "#8f98a3" }, // 灰色
     ],
     titleField: "Subject", // 催事名に使う項目（件名）。関連先の名前にする場合は "What.Name"
     locationField: "Location", // 場所
