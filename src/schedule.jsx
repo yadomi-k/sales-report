@@ -83,11 +83,6 @@ function CsDetail({ item, user, users, isDemo, onClose }) {
           )}
 
         </dl>
-        {!isDemo && (
-          <a className="btn sm" href={AppSSO.recordUrl("Event", e.id)} target="_blank" rel="noreferrer">
-            Salesforceで開く
-          </a>
-        )}
       </aside>
     </>
   );
