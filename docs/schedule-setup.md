@@ -11,7 +11,7 @@ VISORA → Sales →「Construction Schedule」は、Salesforceの **行動（Ev
 | レコードタイプ | `0126F000001YbKoQAK` |
 | 公開方法リスト | `Publication_method_list__c` が **現場設営・現場撤去・現場立会・私用外出・休暇** のどれか |
 | 期間 | 表示している月（または週）に1日でも重なる予定 |
-| 催事名 | 件名（`Subject`）。関連先（`What.Name`）にする場合は `src/config.js` の `schedule.titleField` を `"What.Name"` に |
+| 催事名 | 帯には件名（`Subject`）か関連先の名前（`What.Name`、商談名など）を表示。画面の「件名／商談名」で切り替え（関連先が空の予定は件名）。詳細パネルには両方を表示し、関連先のページを開ける |
 | 場所・開始・終了 | `Location`・`StartDateTime`・`EndDateTime`・`IsAllDayEvent`（終日） |
 | 担当者 | 行動の所有者（`OwnerId`）。ユーザの部・課・チーム・役職と結び付けて表示 |
 

@@ -40,6 +40,22 @@ function CsDetail({ item, user, isDemo, onClose }) {
         </div>
         <h3 className="cs-panel-title">{e.title}</h3>
         <dl className="cs-panel-list">
+          <dt>件名</dt>
+          <dd>{e.subject || e.title}</dd>
+          <dt>関連先</dt>
+          <dd>
+            {e.related ? (
+              !isDemo && e.relatedId ? (
+                <a href={AppSSO.recordUrl(e.relatedType || "Opportunity", e.relatedId)} target="_blank" rel="noreferrer">
+                  {e.related}
+                </a>
+              ) : (
+                e.related
+              )
+            ) : (
+              <span className="muted">（なし）</span>
+            )}
+          </dd>
           <dt>場所</dt>
           <dd>{e.location || <span className="muted">（未入力）</span>}</dd>
           <dt>開始</dt>
@@ -52,12 +68,7 @@ function CsDetail({ item, user, isDemo, onClose }) {
             {user.title && <span className="muted">（{user.title}）</span>}
             <div className="muted small">{[user.dept, user.section, user.team].filter(Boolean).join(" / ")}</div>
           </dd>
-          {e.related && (
-            <>
-              <dt>関連先</dt>
-              <dd>{e.related}</dd>
-            </>
-          )}
+
         </dl>
         {!isDemo && (
           <a className="btn sm" href={AppSSO.recordUrl("Event", e.id)} target="_blank" rel="noreferrer">
@@ -83,6 +94,9 @@ function SchedulePage({ mode, active }) {
   const [q, setQ] = useState("");
   const [showEmpty, setShowEmpty] = useState(false);
   const [detail, setDetail] = useState(null);
+  // 帯に出す名前：subject（件名）| related（関連先＝商談名。空なら件名）
+  const [nameMode, setNameMode] = useState(() => readPref("salesreport_cs_name", "subject"));
+  const barName = (e) => (nameMode === "related" && e.related ? e.related : e.title);
   const boardRef = useRef(null);
 
   const range = AppSchedule.rangeOf(view, anchor);
@@ -176,6 +190,25 @@ function SchedulePage({ mode, active }) {
               ["week", "週"],
             ].map(([k, l]) => (
               <button key={k} className={view === k ? "on" : ""} aria-pressed={view === k} onClick={() => changeView(k)}>
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="seg" role="group" aria-label="帯に出す名前">
+            {[
+              ["subject", "件名"],
+              ["related", "商談名"],
+            ].map(([k, l]) => (
+              <button
+                key={k}
+                className={nameMode === k ? "on" : ""}
+                aria-pressed={nameMode === k}
+                title={k === "related" ? "帯に関連先（商談名）を表示します。関連先がない予定は件名を表示します" : "帯に行動の件名を表示します"}
+                onClick={() => {
+                  setNameMode(k);
+                  writePref("salesreport_cs_name", k);
+                }}
+              >
                 {l}
               </button>
             ))}
@@ -286,10 +319,10 @@ function SchedulePage({ mode, active }) {
                               type="button"
                               className={"cs-bar" + (it.clipStart ? " clip-s" : "") + (it.clipEnd ? " clip-e" : "")}
                               style={{ "--c": csColor(it.event.type), left: it.col * dayW + 2 + "px", width: it.span * dayW - 4 + "px", top: it.lane * LANE + 5 + "px" }}
-                              title={it.event.type + "：" + it.event.title + (it.event.location ? "（" + it.event.location + "）" : "")}
+                              title={it.event.type + "：" + it.event.title + (it.event.related ? "\n関連先：" + it.event.related : "") + (it.event.location ? "\n場所：" + it.event.location : "")}
                               onClick={() => setDetail({ item: it, user: row.user })}
                             >
-                              {it.event.title}
+                              {barName(it.event)}
                             </button>
                           ))}
                         </div>

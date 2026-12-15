@@ -175,7 +175,7 @@ window.AppSchedule = (function () {
         e.metadata = true;
         throw e;
       }
-      var fields = ["Id", "Subject", "Location", "StartDateTime", "EndDateTime", "IsAllDayEvent", "ActivityDate", "OwnerId", "What.Name", c.typeField];
+      var fields = ["Id", "Subject", "Location", "StartDateTime", "EndDateTime", "IsAllDayEvent", "ActivityDate", "OwnerId", "WhatId", "What.Type", "What.Name", c.typeField];
       if (c.titleField && fields.indexOf(c.titleField) < 0) fields.push(c.titleField);
       if (c.locationField && fields.indexOf(c.locationField) < 0) fields.push(c.locationField);
       var values = c.types.map(function (t) {
@@ -216,7 +216,10 @@ window.AppSchedule = (function () {
               allDay: allDay,
               startDay: startDay,
               endDay: endDay,
+              subject: x.Subject || "",
               related: (x.What && x.What.Name) || "",
+              relatedId: x.WhatId || "",
+              relatedType: (x.What && x.What.Type) || "",
             };
           }),
         };
@@ -280,7 +283,8 @@ window.AppSchedule = (function () {
           allDay: allDay,
           startDay: s,
           endDay: e,
-          related: type === "休暇" || type === "私用外出" ? "" : ev,
+          subject: type === "休暇" ? "休暇" : type === "私用外出" ? "私用外出" : ev + " " + type.replace("現場", ""),
+          related: type === "休暇" || type === "私用外出" ? "" : "【" + ev + "】" + PLACES[Math.floor(rnd() * PLACES.length)] + " 出展ブース 設計・施工一式",
         });
       }
     });
