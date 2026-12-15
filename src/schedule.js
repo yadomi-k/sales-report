@@ -380,10 +380,16 @@ window.AppSchedule = (function () {
       String(a.name || "").localeCompare(String(b.name || ""), "ja")
     );
   };
-  // 部 → 課 → （チームに属さない人を役職順）→ チームごとに役職順
+  // 本部・部・課の名前の順：設定（user.headquarters / targetDepts）に書いた順 → 番号の順（第１ < 第２ < 第１０）
+  //   空欄（本部・部・課なし）は最後
+  function orgCompare(x, y) {
+    var a = nfkc(x), b = nfkc(y);
+    if (!a || !b) return (a ? 0 : 1) - (b ? 0 : 1);
+    return AppAgg.orgRank(a) - AppAgg.orgRank(b) || a.localeCompare(b, "ja", { numeric: true });
+  }
+  // 本部 → 部 → 課 → （チームに属さない人を役職順）→ チームごとに役職順
   //   チームの順は、チームの中でいちばん上の役職の人で比べる（同じならその人の作成日、チーム名）
   function sortPeople(users) {
-    var rank = AppAgg.orgRank;
     var lead = {};
     users.forEach(function (u) {
       var k = u.dept + "|" + u.section + "|" + teamOf(u);
@@ -393,11 +399,9 @@ window.AppSchedule = (function () {
       var ta = teamOf(a), tb = teamOf(b);
       var la = lead[a.dept + "|" + a.section + "|" + ta], lb = lead[b.dept + "|" + b.section + "|" + tb];
       return (
-        rank(honbuOfUser(a)) - rank(honbuOfUser(b)) ||
-        String(honbuOfUser(a)).localeCompare(String(honbuOfUser(b)), "ja") ||
-        rank(a.dept) - rank(b.dept) ||
-        String(a.dept || "").localeCompare(String(b.dept || ""), "ja") ||
-        String(a.section || "").localeCompare(String(b.section || ""), "ja") ||
+        orgCompare(honbuOfUser(a), honbuOfUser(b)) ||
+        orgCompare(a.dept, b.dept) ||
+        orgCompare(a.section, b.section) ||
         (ta ? 1 : 0) - (tb ? 1 : 0) ||
         (ta !== tb ? byTitle(la, lb) || ta.localeCompare(tb, "ja") : 0) ||
         byTitle(a, b)
@@ -549,6 +553,7 @@ window.AppSchedule = (function () {
     build: build,
     isExcluded: isExcluded,
     sortPeople: sortPeople,
+    orgCompare: orgCompare,
     teamOf: teamOf,
     honbuOf: honbuOfUser,
     cleanUsers: cleanUsers,

@@ -98,8 +98,7 @@ const CS_DEFAULT = () => ({ honbu: "", dept: "", section: "", team: "", owner: "
 
 function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, loading, dirty }) {
   const set = (patch) => setDraft(Object.assign({}, draft, patch));
-  const rank = AppAgg.orgRank;
-  const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, "ja"));
+  const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort(AppSchedule.orgCompare);
   const honbuOf = AppSchedule.honbuOf;
   const honbus = uniq(users.map((u) => honbuOf(u)));
   const inHonbu = users.filter((u) => !draft.honbu || honbuOf(u) === draft.honbu);
