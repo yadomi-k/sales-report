@@ -337,9 +337,27 @@ window.AppSchedule = (function () {
     return out;
   }
 
+  // 表示しない部（製作部・経営管理部・クリエイティブ部）の社員か
+  var nfkc = function (v) {
+    return String(v || "").normalize("NFKC").trim();
+  };
+  function isExcluded(u) {
+    var ex = (AppConfig.schedule.excludeDepts || []).map(nfkc);
+    return !!u && ex.indexOf(nfkc(u.dept)) >= 0;
+  }
+  // 役職の並び順（空欄 = 一般。名前に含む役職があればその位置。どれにもあたらなければ最後）
+  function titleRank(title) {
+    var order = (AppConfig.schedule.titleOrder || []).map(nfkc);
+    var t = nfkc(title) || "一般";
+    var i = order.indexOf(t);
+    if (i >= 0) return i;
+    for (var k = 0; k < order.length; k++) if (t.indexOf(order[k]) >= 0) return k;
+    return order.length;
+  }
+
   // ---------------------------------------------------------------
   // 画面用にまとめる
-  // f: { from, to, dept, section, team, types[]（空=すべて）, q（名前）, showEmpty }
+  // f: { from, to, dept, section, team, owner（ユーザID）, types[]（空=すべて）, q（名前）, showEmpty }
   // ---------------------------------------------------------------
   function build(data, f) {
     var days = [];
@@ -352,6 +370,8 @@ window.AppSchedule = (function () {
       return !f.types || !f.types.length || f.types.indexOf(t) >= 0;
     };
     var orgOk = function (u) {
+      if (isExcluded(u)) return false;
+      if (f.owner && u.id !== f.owner) return false;
       if (f.dept && u.dept !== f.dept) return false;
       if (f.section && u.section !== f.section) return false;
       if (f.team && u.team !== f.team) return false;
@@ -379,7 +399,7 @@ window.AppSchedule = (function () {
       });
     });
     // 予定がない社員も表示する場合（部署を選んだときだけ。全社だと人数が多すぎるため）
-    if (f.showEmpty && (f.dept || f.section || f.team)) {
+    if (f.showEmpty && (f.dept || f.section || f.team || f.owner)) {
       data.users.forEach(function (u) {
         if (u.active && orgOk(u) && !rows[u.id]) rows[u.id] = { user: u, events: [] };
       });
@@ -402,7 +422,7 @@ window.AppSchedule = (function () {
       row.lanes = Math.max(1, laneEnds.length);
       return row;
     });
-    // 部 → 課 → チーム → 役職の順 → 作成日 で並べ、部署ごとにまとめる
+    // 部 → 課 → 役職（部長・課長・係長・主任・一般）→ チーム → 作成日 で並べ、部署ごとにまとめる
     var rank = AppAgg.orgRank;
     list.sort(function (a, b) {
       var ua = a.user, ub = b.user;
@@ -410,8 +430,10 @@ window.AppSchedule = (function () {
         rank(ua.dept) - rank(ub.dept) ||
         String(ua.dept || "").localeCompare(String(ub.dept || ""), "ja") ||
         String(ua.section || "").localeCompare(String(ub.section || ""), "ja") ||
+        titleRank(ua.title) - titleRank(ub.title) ||
         String(ua.team || "").localeCompare(String(ub.team || ""), "ja") ||
-        AppAgg.comparePeople(ua, ub)
+        String(ua.createdAt || "9999").localeCompare(String(ub.createdAt || "9999")) ||
+        String(ua.name || "").localeCompare(String(ub.name || ""), "ja")
       );
     });
     var groups = [];
@@ -466,6 +488,8 @@ window.AppSchedule = (function () {
   return {
     load: load,
     build: build,
+    isExcluded: isExcluded,
+    titleRank: titleRank,
     rangeOf: rangeOf,
     shift: shift,
     todayJST: todayJST,

@@ -93,6 +93,112 @@ function CsDetail({ item, user, users, isDemo, onClose }) {
   );
 }
 
+// 検索・絞り込み（SalesReportと同じサイドバー）
+const CS_DEFAULT = () => ({ dept: "", section: "", team: "", owner: "", types: [], showEmpty: false });
+
+function ScheduleSidebar({ draft, setDraft, users, onSearch, onClear, onClose, loading, dirty }) {
+  const set = (patch) => setDraft(Object.assign({}, draft, patch));
+  const rank = AppAgg.orgRank;
+  const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => rank(x) - rank(y) || x.localeCompare(y, "ja"));
+  const depts = uniq(users.map((u) => u.dept));
+  const sections = uniq(users.filter((u) => !draft.dept || u.dept === draft.dept).map((u) => u.section));
+  const teams = uniq(users.filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section)).map((u) => u.team));
+  const owners = users
+    .filter((u) => (!draft.dept || u.dept === draft.dept) && (!draft.section || u.section === draft.section) && (!draft.team || u.team === draft.team))
+    .sort(
+      (a, b) =>
+        rank(a.dept) - rank(b.dept) ||
+        (a.dept || "").localeCompare(b.dept || "", "ja") ||
+        (a.section || "").localeCompare(b.section || "", "ja") ||
+        AppSchedule.titleRank(a.title) - AppSchedule.titleRank(b.title) ||
+        (a.team || "").localeCompare(b.team || "", "ja") ||
+        String(a.createdAt || "9999").localeCompare(String(b.createdAt || "9999"))
+    );
+  const ownerName = (id) => (users.find((u) => u.id === id) || {}).name || "";
+  const types = AppConfig.schedule.types;
+  const colors = {};
+  types.forEach((t) => (colors[t.value] = t.color));
+
+  return (
+    <div className="sidebar-inner">
+      <div className="sidebar-head">
+        <div className="sidebar-title">検索・絞り込み</div>
+        <button type="button" className="icon-btn sidebar-close" onClick={onClose} aria-label="検索・絞り込みを閉じる" title="検索・絞り込みを閉じる">
+          <span className="sp-only">×</span>
+          <span className="pc-only">«</span>
+        </button>
+      </div>
+
+      <SidebarSection id="cs-org" title="部署・社員" active={draft.owner ? ownerName(draft.owner) : [draft.dept, draft.section, draft.team].filter(Boolean).join(" / ")}>
+        <div className="stack">
+          <label className="mini-field">
+            <span>部</span>
+            <select id="cs-dept" value={draft.dept} onChange={(e) => set({ dept: e.target.value, section: "", team: "", owner: "" })}>
+              <option value="">すべて</option>
+              {depts.map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mini-field">
+            <span>課</span>
+            <select id="cs-section" value={draft.section} onChange={(e) => set({ section: e.target.value, team: "", owner: "" })}>
+              <option value="">すべて</option>
+              {sections.map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mini-field">
+            <span>チーム</span>
+            <select id="cs-team" value={draft.team} onChange={(e) => set({ team: e.target.value, owner: "" })}>
+              <option value="">すべて</option>
+              {teams.map((d) => (
+                <option key={d}>{d}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mini-field">
+            <span>社員</span>
+            <select id="cs-owner" value={draft.owner} onChange={(e) => set({ owner: e.target.value })}>
+              <option value="">すべて</option>
+              {owners.map((u) => (
+                <option key={u.id} value={u.id}>
+                  {u.name}
+                  {u.title ? "（" + u.title + "）" : ""}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="sidebar-hint">製作部・経営管理部・クリエイティブ部は表示しません。</div>
+        </div>
+      </SidebarSection>
+
+      <SidebarSection id="cs-type" title="予定の種類" active={draft.types.length ? draft.types.join("・") : ""}>
+        <ChipChoices all={types.map((t) => t.value)} selected={draft.types} onChange={(v) => set({ types: v })} colors={colors} />
+      </SidebarSection>
+
+      <SidebarSection id="cs-display" title="表示">
+        <label className="check">
+          <input id="cs-empty" type="checkbox" checked={draft.showEmpty} onChange={(e) => set({ showEmpty: e.target.checked })} />
+          予定のない社員も表示
+        </label>
+        <div className="sidebar-hint">部・課・チーム・社員を選んだときに、予定のない社員の行も出します。</div>
+      </SidebarSection>
+
+      <div className="sidebar-foot">
+        {dirty && <div className="sidebar-dirty">条件が変更されています</div>}
+        <button type="button" className="btn primary block" onClick={onSearch} disabled={loading}>
+          この条件で検索
+        </button>
+        <button type="button" className="link-btn" onClick={onClear} disabled={loading}>
+          条件をクリア
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function SchedulePage({ mode, active }) {
   const isDemo = mode === "demo";
   const today = AppSchedule.todayJST();
@@ -102,10 +208,10 @@ function SchedulePage({ mode, active }) {
   const [cache, setCache] = useState({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [types, setTypes] = useState([]); // 空 = すべて
-  const [org, setOrg] = useState({ dept: "", section: "", team: "" });
-  const [q, setQ] = useState("");
-  const [showEmpty, setShowEmpty] = useState(false);
+  const [draft, setDraft] = useState(CS_DEFAULT);
+  const [applied, setApplied] = useState(CS_DEFAULT);
+  const [sidebarClosed, setSidebarClosed] = useState(() => !!readPref(SIDEBAR_PREF, false));
+  const [panelOpen, setPanelOpen] = useState(false);
   const [detail, setDetail] = useState(null);
   // 帯には件名を出す（商談名・会場は、押したときの詳細に出す）
   const barName = (e) => e.title;
@@ -139,19 +245,49 @@ function SchedulePage({ mode, active }) {
   }, [entry && entry.at, view]);
 
   const r = useMemo(
-    () => (entry ? AppSchedule.build(entry.data, { from: range.from, to: range.to, types, dept: org.dept, section: org.section, team: org.team, q: q.trim(), showEmpty }) : null),
-    [entry, types, org, q, showEmpty]
+    () =>
+      entry
+        ? AppSchedule.build(entry.data, {
+            from: range.from,
+            to: range.to,
+            types: applied.types,
+            dept: applied.dept,
+            section: applied.section,
+            team: applied.team,
+            owner: applied.owner,
+            showEmpty: applied.showEmpty,
+          })
+        : null,
+    [entry, applied]
   );
 
-  // 部署の選択肢（予定がある人と、有効なユーザから）
-  const people = entry ? entry.data.users.filter((u) => u.active && u.dept) : [];
-  const uniq = (a) => Array.from(new Set(a.filter(Boolean))).sort((x, y) => AppAgg.orgRank(x) - AppAgg.orgRank(y) || x.localeCompare(y, "ja"));
-  const depts = uniq(people.map((u) => u.dept));
-  const sections = uniq(people.filter((u) => !org.dept || u.dept === org.dept).map((u) => u.section));
-  const teams = uniq(people.filter((u) => (!org.dept || u.dept === org.dept) && (!org.section || u.section === org.section)).map((u) => u.team));
+  // 部署・社員の選択肢（有効なユーザのうち、表示しない部を除く）
+  const people = entry ? entry.data.users.filter((u) => u.active && u.dept && !AppSchedule.isExcluded(u)) : [];
 
-  const allTypes = AppConfig.schedule.types.map((t) => t.value);
-  const toggleType = (t) => setTypes(toggleIn(types, allTypes, t));
+  const dirty = JSON.stringify(applied) !== JSON.stringify(draft);
+  const isDesktop = () => window.matchMedia && window.matchMedia("(min-width: 860px)").matches;
+  const toggleSidebar = () => {
+    if (isDesktop()) {
+      setSidebarClosed(!sidebarClosed);
+      writePref(SIDEBAR_PREF, !sidebarClosed);
+    } else setPanelOpen(true);
+  };
+  const runSearch = (f) => {
+    setApplied(f);
+    if (!isDesktop()) setPanelOpen(false);
+  };
+
+  // 結果の上に出す、今の検索条件
+  const chips = [];
+  if (applied.owner) chips.push((people.find((u) => u.id === applied.owner) || {}).name || "社員を指定");
+  else if (applied.dept || applied.section || applied.team) chips.push([applied.dept, applied.section, applied.team].filter(Boolean).join(" / "));
+  if (applied.types.length) {
+    const all = AppConfig.schedule.types.map((t) => t.value);
+    const off = all.filter((t) => applied.types.indexOf(t) < 0);
+    chips.push(applied.types.length <= 2 ? applied.types.join("・") : off.join("・") + "を除く");
+  }
+  if (applied.showEmpty && (applied.dept || applied.section || applied.team || applied.owner)) chips.push("予定のない社員も表示");
+
   const setZoomTo = (z) => {
     const v = Math.max(0, Math.min(CS_ZOOMS.length - 1, z));
     setZoom(v);
@@ -174,7 +310,38 @@ function SchedulePage({ mode, active }) {
 
   return (
     <div className="page" hidden={!active}>
+      <div className={"layout" + (sidebarClosed ? " sidebar-closed" : "")}>
+        <aside className={"sidebar" + (panelOpen ? " open" : "")} aria-label="検索・絞り込み">
+          <ScheduleSidebar
+            draft={draft}
+            setDraft={setDraft}
+            users={people}
+            loading={loading}
+            dirty={dirty}
+            onSearch={() => runSearch(draft)}
+            onClear={() => setDraft(CS_DEFAULT())}
+            onClose={() => (isDesktop() ? toggleSidebar() : setPanelOpen(false))}
+          />
+        </aside>
+        {panelOpen && <div className="sidebar-overlay" onClick={() => setPanelOpen(false)} />}
+
       <main className="main cs-main">
+        <div className="filter-bar">
+          <button type="button" className={"btn sm filter-btn" + (!sidebarClosed ? " pc-open" : "")} onClick={toggleSidebar}>
+            <SearchIcon />
+            <span className="sp-only">検索・絞り込み</span>
+            <span className="pc-only">{sidebarClosed ? "検索・絞り込みを開く" : "検索・絞り込みを閉じる"}</span>
+          </button>
+          <div className="conds">
+            {chips.map((c, i) => (
+              <span key={i} className="cond">
+                {c}
+              </span>
+            ))}
+          </div>
+          {r && <span className="count">社員 {r.people}人／予定 {r.eventCount}件</span>}
+        </div>
+
         <div className="cs-toolbar">
           <div className="cs-tool-group">
             <button type="button" className="btn sm" onClick={() => setZoomTo(zoom - 1)} disabled={zoom === 0} aria-label="縮小" title="縮小">
@@ -206,52 +373,21 @@ function SchedulePage({ mode, active }) {
               </button>
             ))}
           </div>
-          <div className="cs-tool-group cs-filters">
-            <select id="cs-dept" aria-label="部" value={org.dept} onChange={(e) => setOrg({ dept: e.target.value, section: "", team: "" })}>
-              <option value="">部：すべて</option>
-              {depts.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-            <select id="cs-section" aria-label="課" value={org.section} onChange={(e) => setOrg(Object.assign({}, org, { section: e.target.value, team: "" }))}>
-              <option value="">課：すべて</option>
-              {sections.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-            <select id="cs-team" aria-label="チーム" value={org.team} onChange={(e) => setOrg(Object.assign({}, org, { team: e.target.value }))}>
-              <option value="">チーム：すべて</option>
-              {teams.map((d) => (
-                <option key={d}>{d}</option>
-              ))}
-            </select>
-            <label className="check" title="部・課・チームを選んだときに、予定のない社員も行を出します">
-              <input id="cs-empty" type="checkbox" checked={showEmpty} onChange={(e) => setShowEmpty(e.target.checked)} />
-              予定のない社員も表示
-            </label>
-          </div>
           <div className="spacer" />
           <button type="button" className="btn sm" onClick={() => load(true)} disabled={loading} title="Salesforceから最新の予定を読み直します">
             {loading ? "読み込み中…" : "最新に更新"}
           </button>
         </div>
 
-        <div className="cs-legend" aria-label="凡例（押すと、その種類だけ表示／解除）">
-          {AppConfig.schedule.types.map((t) => {
-            const on = !types.length || types.indexOf(t.value) >= 0;
-            return (
-              <button key={t.value} type="button" className={"cs-legend-item" + (on ? "" : " off")} aria-pressed={on} onClick={() => toggleType(t.value)} style={{ "--c": t.color }}>
-                <i />
-                {t.value}
-                {r && <span className="cs-legend-count">{r.counts[t.value] || 0}</span>}
-              </button>
-            );
-          })}
-          {r && (
-            <span className="cs-summary">
-              社員 {r.people}人／予定 {r.eventCount}件{entry && <span className="muted">　{new Date(entry.at).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} 時点</span>}
+        <div className="cs-legend" aria-label="凡例">
+          {AppConfig.schedule.types.map((t) => (
+            <span key={t.value} className={"cs-legend-item" + (applied.types.length && applied.types.indexOf(t.value) < 0 ? " off" : "")} style={{ "--c": t.color }}>
+              <i />
+              {t.value}
+              {r && <span className="cs-legend-count">{r.counts[t.value] || 0}</span>}
             </span>
-          )}
+          ))}
+          {entry && <span className="cs-summary muted">{new Date(entry.at).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })} 時点</span>}
         </div>
 
         {error && <div className="alert error">予定を読み込めませんでした。{error}</div>}
@@ -261,11 +397,9 @@ function SchedulePage({ mode, active }) {
         {r && (
           <div className="cs-board" ref={boardRef}>
             <div className="cs-grid" style={{ width: width + "px", "--day": dayW + "px", "--name": NAME_W + "px" }}>
-              {/* 見出し：左上は社員の検索、右は日付 */}
+              {/* 見出し：左上は「社員」、右は日付 */}
               <div className="cs-head">
-                <div className="cs-corner">
-                  <input id="cs-search" type="search" placeholder="社員名で検索" value={q} onChange={(e) => setQ(e.target.value)} aria-label="社員名で検索" />
-                </div>
+                <div className="cs-corner">社員</div>
                 <div className="cs-days">
                   {r.days.map((d) => (
                     <div
@@ -328,6 +462,7 @@ function SchedulePage({ mode, active }) {
           </div>
         )}
       </main>
+      </div>
       {detail && <CsDetail item={detail.item} user={detail.user} users={entry ? entry.data.users : []} isDemo={isDemo} onClose={() => setDetail(null)} />}
     </div>
   );
